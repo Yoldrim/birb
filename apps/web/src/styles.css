@@ -139,7 +139,17 @@ footer { text-align: center; font-size: 12px; color: #c1d6cb; padding: 16px var(
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  .periods button, .chevron { transition: background .2s, transform .2s, color .2s; }
-  .hero, .detail, .allocation { animation: appear .28s ease-out; }
+  .periods button { transition: background .2s, transform .2s, color .2s; }
+  summary .chevron { transition: transform 220ms ease-in-out; }
+  @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+    details { interpolate-size: allow-keywords; }
+    details::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size 220ms ease-in-out, content-visibility 220ms allow-discrete;
+    }
+    details[open]::details-content { block-size: auto; }
+  }
+  .hero, .allocation { animation: appear .28s ease-out; }
   @keyframes appear { from { opacity: 0; transform: translateY(5px); } }
 }
