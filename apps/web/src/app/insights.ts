@@ -35,16 +35,16 @@ import { dateLabel, money, movement } from './format';
       <div class="pages">
         @for (label of pages(); track label; let i = $index) {
           <button [attr.aria-label]="label" [attr.aria-current]="page() === i"
-            (click)="rail.children[i].scrollIntoView({ inline: 'start', block: 'nearest' })"></button>
+            (click)="rail.children[i].scrollIntoView({ inline: 'center', block: 'nearest' })"></button>
         }
       </div>
     </section>
   `,
   styles: `
-    .rail { display: flex; gap: 10px; padding-inline: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
+    .rail { display: flex; gap: 10px; padding-inline: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .rail::-webkit-scrollbar { display: none; }
     article {
-      flex: 0 0 calc(100% - 10px); min-width: 0; scroll-snap-align: start;
+      flex: 0 0 100%; min-width: 0; scroll-snap-align: center;
       display: flex; flex-direction: column; justify-content: space-between;
       padding: 14px 16px; border: 1px solid #ffffff24; border-radius: 19px;
       background: linear-gradient(115deg, #ffffff10, #ffffff06); font-size: 13px;
@@ -59,7 +59,7 @@ import { dateLabel, money, movement } from './format';
     .result { color: var(--spring); font-weight: 700; }
     .negative { color: #ffb29c; }
     .pages { display: flex; justify-content: center; }
-    button { width: 28px; min-height: 36px; }
+    button { padding-inline: 11px; min-height: 36px; }
     button::before { content: ''; display: block; width: 6px; height: 6px; margin: auto; border-radius: 6px; background: #ffffff66; }
     button[aria-current=true]::before { width: 18px; background: #f7da9b; }
     @media (prefers-reduced-motion: no-preference) {
