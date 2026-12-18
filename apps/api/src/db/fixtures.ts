@@ -1,11 +1,11 @@
-import { groupHoldings, type FxRates, type Holding, type Position, type ReportDates, type ValuationPoint } from '@du-har-fagel/domain';
+import { groupHoldings, type Holding, type Position, type ReportDates, type ValuationPoint } from '@du-har-fagel/domain';
 
 const today = '2026-12-04';
 const yesterday = '2026-12-03';
 export const dates = { asOfDate: today, previousDate: yesterday };
 export const customers = [
-  { id: 'anna', name: 'Anna Gren', goalSek: 500_000_000 },
-  { id: 'erik', name: 'Erik Vik', goalSek: 100_000_000 },
+  { id: 'anna', name: 'Anna Gren', goalSek: 50_000_000_000 },
+  { id: 'erik', name: 'Erik Vik', goalSek: 10_000_000_000 },
 ];
 
 // Build older weekday observations backwards from the two known closes.
@@ -36,101 +36,96 @@ export function demoHistory(report: ReportDates & { id: string }, holdings: Hold
   return points.reverse();
 }
 
-// Synthetic SEK per unit of foreign currency. No live market data required.
-export const fx: FxRates = {
-  USD: { [yesterday]: 10.15, [today]: 10.2 },
-  EUR: { [yesterday]: 11.05, [today]: 11.1 },
-};
-
+// Real listed instruments, fictional positions and prices (SEK in öre).
 export const positions: Position[] = [
   {
     tenantId: 'anna', id: 'bank', name: 'Buffert', assetClass: 'cash',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'book',
     details: { accountType: 'savings', interestRatePct: 2 },
-    prices: { [yesterday]: 15_000_000, [today]: 14_800_000 },
+    prices: { [yesterday]: 1_500_000_000, [today]: 1_480_000_000 },
   },
   {
     tenantId: 'anna', id: 'mortgage', name: 'Bolån', assetClass: 'loan',
     currency: 'SEK', liquidity: 'illiquid', valuationSource: 'book',
     details: { loanType: 'mortgage', interestRatePct: 3.25 },
-    prices: { [yesterday]: 120_000_000, [today]: 119_800_000 },
+    prices: { [yesterday]: 12_000_000_000, [today]: 11_980_000_000 },
   },
   {
     tenantId: 'anna', id: 'policy', name: 'Kapitalförsäkring', assetClass: 'insurance',
     currency: 'SEK', liquidity: 'semi_liquid', valuationSource: 'book',
     details: { policyType: 'kapitalforsakring' },
-    prices: { [yesterday]: 22_500_000, [today]: 22_525_000 },
+    prices: { [yesterday]: 2_250_000_000, [today]: 2_252_500_000 },
   },
   {
     tenantId: 'anna', id: 'retirement', name: 'Tjänstepension', assetClass: 'pension',
     currency: 'SEK', liquidity: 'illiquid', valuationSource: 'nav',
-    details: { scheme: 'tjanstepension', unlockAge: 65 },
-    prices: { [yesterday]: 68_000_000 },
+    details: { scheme: 'tjanstepension' },
+    prices: { [yesterday]: 680_000_000 },
   },
   {
     tenantId: 'anna', id: 'bond', name: 'Myrhamn 2029', assetClass: 'bond',
     currency: 'SEK', liquidity: 'semi_liquid', valuationSource: 'market_eod',
     details: { couponPct: 3, maturityDate: '2029-05-10' },
-    prices: { [yesterday]: 9_970_000, [today]: 9_955_000 },
+    prices: { [yesterday]: 997_000_000, [today]: 995_500_000 },
   },
   {
-    tenantId: 'anna', id: 'stock', name: 'Cloud Finch', assetClass: 'equity',
-    currency: 'USD', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'CFNX', exchange: 'XNAS', shares: 200 },
-    prices: { [yesterday]: 12_500, [today]: 12_750 },
-  },
-  {
-    tenantId: 'anna', id: 'timber', name: 'Norrvik Skog', assetClass: 'equity',
+    tenantId: 'anna', id: 'investor', name: 'Investor B', assetClass: 'equity',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'NVSK', exchange: 'XSTO', shares: 800 },
-    prices: { [yesterday]: 24_500, [today]: 24_125 },
+    details: { ticker: 'INVE B', exchange: 'XSTO', shares: 65_000 },
+    prices: { [yesterday]: 39_400, [today]: 40_020 },
   },
   {
-    tenantId: 'anna', id: 'solar', name: 'Solbris Energi', assetClass: 'equity',
-    currency: 'EUR', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'SLBR', exchange: 'XHEL', shares: 400 },
-    prices: { [yesterday]: 3_900, [today]: 3_925 },
+    tenantId: 'anna', id: 'volvo', name: 'Volvo B', assetClass: 'equity',
+    currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
+    details: { ticker: 'VOLV B', exchange: 'XSTO', shares: 60_000 },
+    prices: { [yesterday]: 32_500, [today]: 32_170 },
   },
   {
-    tenantId: 'anna', id: 'nordic', name: 'Skärgård Norden', assetClass: 'fund',
+    tenantId: 'anna', id: 'atlas', name: 'Atlas Copco A', assetClass: 'equity',
+    currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
+    details: { ticker: 'ATCO A', exchange: 'XSTO', shares: 85_000 },
+    prices: { [yesterday]: 20_100, [today]: 20_500 },
+  },
+  {
+    tenantId: 'anna', id: 'emerging', name: 'Avanza Emerging Markets', assetClass: 'fund',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'nav',
-    details: { units: 1_200, feePct: 0.35 },
-    prices: { [yesterday]: 19_800, [today]: 19_750 },
+    details: { isin: 'SE0012454338', units: 135_000, feePct: 0.15 },
+    prices: { [yesterday]: 17_710, [today]: 17_600 },
   },
   {
-    tenantId: 'anna', id: 'index', name: 'Svala Global', assetClass: 'fund',
+    tenantId: 'anna', id: 'technology', name: 'Swedbank Robur Technology A', assetClass: 'fund',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'nav',
-    details: { units: 1_500, feePct: 0.2 },
-    prices: { [yesterday]: 25_345, [today]: 25_425 },
+    details: { isin: 'SE0000538944', units: 22_500, feePct: 1.25 },
+    prices: { [yesterday]: 168_200, [today]: 169_200 },
   },
   {
     tenantId: 'anna', id: 'startup', name: 'Fjäderverk AB', assetClass: 'private_equity',
     currency: 'SEK', liquidity: 'illiquid', valuationSource: 'appraisal',
     details: { ownershipPct: 2, lastRoundDate: '2026-08-14' },
-    prices: { '2026-08-14': 18_000_000 },
+    prices: { '2026-08-14': 7_920_000_000 },
   },
   {
     tenantId: 'anna', id: 'venture', name: 'Näste II', assetClass: 'pe_fund',
     currency: 'SEK', liquidity: 'illiquid', valuationSource: 'nav',
-    details: { vintageYear: 2022, committedSek: 25_000_000, calledSek: 15_000_000, distributedSek: 0 },
-    prices: { '2026-09-30': 16_500_000 },
+    details: { vintageYear: 2022, committedSek: 2_500_000_000, calledSek: 1_500_000_000, distributedSek: 0 },
+    prices: { '2026-09-30': 1_650_000_000 },
   },
   {
-    tenantId: 'anna', id: 'home', name: 'Bostad', assetClass: 'private_asset',
+    tenantId: 'anna', id: 'properties', name: 'Fastighetsbestånd', assetClass: 'private_asset',
     currency: 'SEK', liquidity: 'illiquid', valuationSource: 'appraisal',
     details: { category: 'real_estate' },
-    prices: { '2026-06-01': 320_000_000 },
+    prices: { '2026-06-01': 32_000_000_000 },
   },
   {
     tenantId: 'erik', id: 'bank', name: 'Lönekonto', assetClass: 'cash',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'book',
     details: { accountType: 'checking', interestRatePct: 0 },
-    prices: { [yesterday]: 6_500_000, [today]: 6_500_000 },
+    prices: { [yesterday]: 650_000_000, [today]: 650_000_000 },
   },
   {
-    tenantId: 'erik', id: 'stock', name: 'Gull Marine', assetClass: 'equity',
-    currency: 'EUR', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'GLMR', exchange: 'XHEL', shares: 1_000 },
-    prices: { [yesterday]: 4_000, [today]: 3_850 },
+    tenantId: 'erik', id: 'seb', name: 'SEB A', assetClass: 'equity',
+    currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
+    details: { ticker: 'SEB A', exchange: 'XSTO', shares: 200_000 },
+    prices: { [yesterday]: 22_100, [today]: 21_370 },
   },
 ];

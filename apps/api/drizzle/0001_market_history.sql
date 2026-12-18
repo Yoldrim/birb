@@ -1,0 +1,1 @@
+ALTER TABLE "tenants" ADD COLUMN "market_history" jsonb;

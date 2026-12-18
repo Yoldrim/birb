@@ -7,7 +7,7 @@ export interface HoldingDetailsByClass {
     maturityDate?: string;
   };
   insurance: { policyType: 'kapitalforsakring' | 'depaforsakring' };
-  pension: { scheme: 'tjanstepension' | 'private' | 'ips'; unlockAge: number };
+  pension: { scheme: 'tjanstepension' | 'private' | 'ips' };
   bond: { isin?: string; couponPct: number; maturityDate: string };
   equity: { ticker: string; exchange: string; shares: number; unitPrice: number };
   fund: { isin?: string; units: number; nav: number; feePct: number };

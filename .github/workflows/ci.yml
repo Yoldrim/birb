@@ -61,6 +61,11 @@ jobs:
       - name: Migrate and value fictional portfolios
         env:
           DATABASE_URL: postgresql://fagel:fagel@localhost:5432/fagel
+          # Enable only with permission to retrieve and publish market prices.
+          MARKET_CHECKPOINT: >-
+            ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+                format('https://{0}.github.io/{1}/data/market.json', github.repository_owner, github.event.repository.name) || '' }}
+          REFRESH_MARKET: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: yarn db:init
 
       - name: Test

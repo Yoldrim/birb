@@ -46,7 +46,13 @@ describe.runIf(process.env.READER_DATABASE_URL)('Postgres portfolio isolation', 
     expect(anna.holdings.find(h => h.id === 'bank')?.name).toBe('Buffert');
     expect(erik.holdings.find(h => h.id === 'bank')?.name).toBe('Lönekonto');
     expect(anna.history[0]).not.toEqual(erik.history[0]);
-    for (const { history, summary, asOfDate, previousDate, holdings } of [anna, erik]) {
+    for (const { tenantId, history: recent, marketData, summary, asOfDate, previousDate, holdings } of [anna, erik]) {
+      expect(recent).toHaveLength(32);
+      const archive = await fetch(`${url}/${tenantId}/history`);
+      expect(archive.status).toBe(200);
+      const history = (await archive.json() as Portfolio['history']).concat(recent);
+      if (!marketData) expect(history).toHaveLength(390);
+      expect(history.length).toBeLessThanOrEqual(390);
       expect(history.every((p, i) => !i || p.date > history[i - 1].date)).toBe(true);
       const classes = new Set(holdings.map(h => h.assetClass));
       for (const { netWorthSek, byClassSek } of history) {
@@ -66,5 +72,6 @@ describe.runIf(process.env.READER_DATABASE_URL)('Postgres portfolio isolation', 
       ]);
     }
     expect((await fetch(`${url}/unknown`)).status).toBe(404);
+    expect((await fetch(`${url}/unknown/history`)).status).toBe(404);
   });
 });

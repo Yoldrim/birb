@@ -11,8 +11,9 @@ try {
   const portfolios = app.get(PortfolioService);
   await mkdir(output, { recursive: true });
   for (const { id } of customers) {
-    const report = await portfolios.report(id);
-    await writeFile(new URL(`${id}.json`, output), JSON.stringify(report));
+    const { overview, archive } = await portfolios.report(id);
+    await writeFile(new URL(`${id}.json`, output), JSON.stringify(overview));
+    await writeFile(new URL(`${id}.${overview.asOfDate}.history.json`, output), JSON.stringify(archive));
   }
 } finally {
   await app.close();

@@ -1,6 +1,6 @@
 # Birb
 
-A mobile-first portfolio dashboard in Swedish. Explore net worth, asset allocation and daily changes using fictional data.
+A mobile-first portfolio dashboard in Swedish with two fictional portfolios.
 
 ## Run locally
 
@@ -15,5 +15,7 @@ yarn db:init
 yarn dev:api
 ```
 
-In a second terminal, run `yarn dev:web` and open [localhost:4200](http://localhost:4200).
+In a second terminal, run `yarn dev:web` and open [Anna](http://localhost:4200/#anna) or [Erik](http://localhost:4200/#erik).
 Use `yarn db:down` to stop the local database.
+
+Pages serves both demo portfolios and the price checkpoint publicly.

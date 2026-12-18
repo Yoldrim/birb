@@ -67,7 +67,10 @@ const source = { market_eod: 'Stängningskurs', nav: 'Fondvärde', book: 'Bokfö
                     </b>
                   </p>
                   @if (info(item); as description) { <small>{{ description }}</small> }
-                  <small>{{ sources[item.valuationSource] }} · {{ dateLabel(item.valuationDate) }}</small>
+                  <small class="valuation">
+                    <span>{{ valuation(item) }}</span>
+                    <time [attr.datetime]="item.valuationDate">{{ dateLabel(item.valuationDate) }}</time>
+                  </small>
                   @if (item.institution) { <small>{{ item.institution }}</small> }
                 </div>
               }
@@ -88,7 +91,6 @@ export class Allocation {
   readonly hiddenAmounts = input.required<boolean>();
   readonly inspect = output<ClassSelection>();
   readonly classes = classes;
-  readonly sources = source;
   readonly dateLabel = dateLabel;
   readonly money = money;
   readonly movement = movement;
@@ -101,17 +103,24 @@ export class Allocation {
     { label: 'Skulder', rows: this.grouped().filter(h => h.direction === 'liability') },
   ]);
 
+  valuation(h: Holding) {
+    const label = h.assetClass === 'fund' ? 'Andelskurs' : source[h.valuationSource];
+    if (this.hiddenAmounts()) return label;
+    const price = h.assetClass === 'equity' ? h.details.unitPrice : h.assetClass === 'fund' ? h.details.nav : null;
+    if (price === null) return label;
+    return `${label} ${(price / 100).toLocaleString('sv-SE', { style: 'currency', currency: h.currency })}`;
+  }
+
   info(h: Holding) {
     const pct = (n: number) => `${n.toLocaleString('sv-SE')} %`;
     switch (h.assetClass) {
       case 'equity': return `${h.details.ticker} · ${h.details.exchange}` +
-        (this.hiddenAmounts() ? '' : ` · ${h.details.shares} aktier`);
-      case 'fund': return `Fondavgift ${pct(h.details.feePct)}`;
+        (this.hiddenAmounts() ? '' : ` · ${h.details.shares.toLocaleString('sv-SE')} aktier`);
+      case 'fund': return `Förvaltningsavgift ${pct(h.details.feePct)}`;
       case 'loan': case 'cash': return `Ränta ${pct(h.details.interestRatePct)}`;
       case 'bond': return `Kupongränta ${pct(h.details.couponPct)} · Förfall ${dateLabel(h.details.maturityDate)}`;
       case 'private_equity': return h.details.ownershipPct && `Ägarandel ${pct(h.details.ownershipPct)}`;
       case 'pe_fund': return `Startår ${h.details.vintageYear}`;
-      case 'pension': return `Uttag från ${h.details.unlockAge} år`;
       case 'insurance': return h.details.policyType === 'kapitalforsakring' ? 'Kapitalförsäkring' : 'Depåförsäkring';
       case 'private_asset': return h.details.location;
     }

@@ -1,4 +1,4 @@
-import { ASSET_CLASSES, type Holding } from '@du-har-fagel/domain';
+import { ASSET_CLASSES, type Holding, type ValuationPoint } from '@du-har-fagel/domain';
 import { sql } from 'drizzle-orm';
 import { bigint, check, date, jsonb, pgEnum, pgPolicy, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 
@@ -12,6 +12,7 @@ export const tenants = pgTable('tenants', {
   goalSek: amount('goal_sek'),
   asOfDate: date('as_of_date').notNull(),
   previousDate: date('previous_date').notNull(),
+  marketHistory: jsonb('market_history').$type<ValuationPoint[]>(),
 }, t => [
   check('valid_report', sql`${t.goalSek} > 0 and ${t.previousDate} < ${t.asOfDate}`),
   pgPolicy('own_tenant', { for: 'select', using: sql`${t.id} = ${tenant}` }),

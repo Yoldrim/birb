@@ -1,9 +1,11 @@
+import { httpResource } from '@angular/common/http';
 import { Component, computed, input, linkedSignal, model, signal } from '@angular/core';
 import type { AssetClass, ValuationPoint } from '@du-har-fagel/domain';
 import { dateLabel, money, movement } from './format';
 
 const ranges = ['1D', '1V', '1M', '3M', '1Å', 'Alla'] as const;
 type Period = typeof ranges[number];
+const needsArchive = (period: Period) => period === '3M' || period === '1Å' || period === 'Alla';
 
 function inPeriod(history: ValuationPoint[], period: Period) {
   if (period === '1D') return history.slice(-2);
@@ -79,11 +81,22 @@ function inPeriod(history: ValuationPoint[], period: Period) {
           <button [attr.aria-pressed]="range() === period" (click)="choose(period, chart)">{{ period }}</button>
         }
       </div>
+      @if (waiting()) {
+        @if (archive.error()) {
+          <div role="alert">Kunde inte hämta historiken. <button (click)="archive.reload()">Försök igen</button></div>
+        } @else {
+          <div role="status">Hämtar historik…</div>
+        }
+      }
     </section>
   `,
 })
 export class PerformanceChart {
-  readonly history = input.required<ValuationPoint[]>();
+  readonly recent = input.required<ValuationPoint[]>();
+  readonly archiveUrl = input.required<string>();
+  readonly requested = signal(false);
+  readonly archive = httpResource<ValuationPoint[]>(() => this.requested() ? this.archiveUrl() : undefined);
+  readonly history = computed(() => this.archive.hasValue() ? this.archive.value().concat(this.recent()) : this.recent());
   readonly title = input.required<string>();
   readonly assetClass = input.required<AssetClass | null>();
   readonly hiddenAmounts = model.required<boolean>();
@@ -91,8 +104,9 @@ export class PerformanceChart {
   // On first open, pair a month of context with the latest day's change.
   readonly overviewPeriod = signal<Period | null>(null);
   readonly chosen = linkedSignal({ source: this.assetClass, computation: () => this.overviewPeriod() });
-  readonly range = computed(() => this.chosen() ?? '1M');
-  readonly index = linkedSignal({ source: this.assetClass, computation: (): number | null => null });
+  readonly waiting = computed(() => needsArchive(this.chosen() ?? '1M') && !this.archive.hasValue());
+  readonly range = computed(() => this.waiting() ? '1M' : this.chosen() ?? '1M');
+  readonly index = linkedSignal({ source: () => [this.assetClass(), this.range()], computation: (): number | null => null });
   readonly daily = computed(() => this.index() === null && (!this.chosen() || this.chosen() === '1D'));
   readonly money = money;
   readonly movement = movement;
@@ -116,6 +130,7 @@ export class PerformanceChart {
 
   choose(period: Period, chart: HTMLElement) {
     this.index.set(null);
+    if (needsArchive(period)) this.requested.set(true);
     if (!this.assetClass()) this.overviewPeriod.set(period);
     this.chosen.set(period);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {

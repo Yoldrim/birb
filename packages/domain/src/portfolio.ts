@@ -51,6 +51,7 @@ export interface ValuationPoint {
 export interface Portfolio extends ReportDates {
   tenantId: string;
   name: string;
+  marketData: boolean;
   holdings: Holding[];
   history: ValuationPoint[];
   summary: ReturnType<typeof summarize>;

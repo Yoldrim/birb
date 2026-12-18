@@ -1,4 +1,4 @@
-import { summarize, type Holding, type Portfolio } from '@du-har-fagel/domain';
+import { summarize, type Holding, type Portfolio, type ValuationPoint } from '@du-har-fagel/domain';
 import { Controller, Get, Inject, Injectable, NotFoundException, Param } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { TenantDatabase } from './db/client.js';
@@ -9,7 +9,9 @@ import { holdings, tenants } from './db/schema.js';
 export class PortfolioService {
   constructor(@Inject(TenantDatabase) private readonly database: TenantDatabase) {}
 
-  async report(tenantId: string): Promise<Portfolio> {
+  // The public demo lets anyone choose either fictional customer. This is not authentication.
+  async report(tenantId: string): Promise<{ overview: Portfolio; archive: ValuationPoint[] }> {
+    if (!customers.some(c => c.id === tenantId)) throw new NotFoundException();
     return this.database.read(tenantId, async tx => {
       const [tenant] = await tx.select().from(tenants).where(eq(tenants.id, tenantId));
       if (!tenant) throw new NotFoundException();
@@ -19,11 +21,14 @@ export class PortfolioService {
       const positions = rows.map(row => ({
         ...row, institution: row.institution ?? undefined,
       })) as Holding[];
-      const summary = summarize(positions, tenant.goalSek);
-      return {
+      const history = tenant.marketHistory ?? demoHistory(tenant, positions);
+      // A full calendar month plus its baseline, even with daily observations.
+      const overview = {
         tenantId, name: tenant.name, asOfDate: tenant.asOfDate, previousDate: tenant.previousDate,
-        holdings: positions, summary, history: demoHistory(tenant, positions),
+        marketData: tenant.marketHistory !== null, holdings: positions,
+        summary: summarize(positions, tenant.goalSek), history: history.slice(-32),
       };
+      return { overview, archive: history.slice(0, -32) };
     });
   }
 }
@@ -32,10 +37,13 @@ export class PortfolioService {
 export class PortfolioController {
   constructor(@Inject(PortfolioService) private readonly portfolios: PortfolioService) {}
 
-  // The public demo lets anyone choose either fictional customer. This is not authentication.
   @Get(':tenantId')
-  get(@Param('tenantId') tenantId: string) {
-    if (!customers.some(c => c.id === tenantId)) throw new NotFoundException();
-    return this.portfolios.report(tenantId);
+  async get(@Param('tenantId') tenantId: string) {
+    return (await this.portfolios.report(tenantId)).overview;
+  }
+
+  @Get(':tenantId/history')
+  async history(@Param('tenantId') tenantId: string) {
+    return (await this.portfolios.report(tenantId)).archive;
   }
 }
