@@ -2,7 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { contributionSek, groupHoldings, type AssetClass, type Holding, type Portfolio } from '@du-har-fagel/domain';
 import { dateLabel, money, movement } from './format';
 
-export interface ClassSelection { assetClass: AssetClass; origin: HTMLElement }
+export interface ClassSelection { assetClass: AssetClass; origin: HTMLElement; valuationNote?: string }
 
 export const classes: Record<AssetClass, [string, string]> = {
   private_asset: ['Privata tillgångar', '#235e50'],
@@ -17,6 +17,13 @@ export const classes: Record<AssetClass, [string, string]> = {
   loan: ['Lån', '#aa533f'],
 };
 const source = { market_eod: 'Stängningskurs', nav: 'Fondvärde', book: 'Bokfört värde', appraisal: 'Värdering' };
+
+function valuationNote(items: Holding[], asOfDate: string) {
+  const date = items[0].valuationDate;
+  if (items.some(item => item.valuationDate !== date)) return 'Olika värdedatum';
+  if (date < asOfDate) return `Värde från ${dateLabel(date, date.slice(0, 4) !== asOfDate.slice(0, 4))}`;
+  return undefined;
+}
 
 @Component({
   selector: 'app-allocation',
@@ -50,9 +57,12 @@ const source = { market_eod: 'Stängningskurs', nav: 'Fondvärde', book: 'Bokfö
                 </small>
               </div>
               <div class="amount">{{ money(h.marketValueSek, hiddenAmounts()) }}
-                <small [class.up]="effect > 0" [class.down]="effect < 0">
-                  {{ movement(h.marketValueSek, h.previousValueSek) }}
-                </small>
+                @if (!h.valuationNote || effect !== 0) {
+                  <small [class.up]="effect > 0" [class.down]="effect < 0">
+                    {{ movement(h.marketValueSek, h.previousValueSek) }}
+                  </small>
+                }
+                @if (h.valuationNote) { <small class="freshness">{{ h.valuationNote }}</small> }
               </div>
               <i class="chevron"></i>
             </summary>
@@ -61,10 +71,14 @@ const source = { market_eod: 'Stängningskurs', nav: 'Fondvärde', book: 'Bokfö
                 <div class="holding">
                   <p><b>{{ item.name }}</b><b>{{ money(item.marketValueSek, hiddenAmounts()) }}</b></p>
                   <p>{{ item.currency }}
-                    <b [class.up]="contribution(item) > 0" [class.down]="contribution(item) < 0">
-                      @if (!hiddenAmounts()) { {{ money(item.marketValueSek - item.previousValueSek, false, true) }} · }
-                      {{ movement(item.marketValueSek, item.previousValueSek) }}
-                    </b>
+                    @if (item.valuationDate < data.asOfDate && contribution(item) === 0) {
+                      <span>Inget nytt värde</span>
+                    } @else {
+                      <b [class.up]="contribution(item) > 0" [class.down]="contribution(item) < 0">
+                        @if (!hiddenAmounts()) { {{ money(item.marketValueSek - item.previousValueSek, false, true) }} · }
+                        {{ movement(item.marketValueSek, item.previousValueSek) }}
+                      </b>
+                    }
                   </p>
                   @if (info(item); as description) { <small>{{ description }}</small> }
                   <small class="valuation">
@@ -74,9 +88,9 @@ const source = { market_eod: 'Stängningskurs', nav: 'Fondvärde', book: 'Bokfö
                   @if (item.institution) { <small>{{ item.institution }}</small> }
                 </div>
               }
-              @if (debt && !hiddenAmounts()) { <p>Påverkan på nettot <b>{{ money(effect, false, true) }}</b></p> }
+              @if (debt && effect !== 0 && !hiddenAmounts()) { <p>Påverkan på nettot <b>{{ money(effect, false, true) }}</b></p> }
               <button class="drill" [attr.aria-label]="'Visa utveckling för ' + classes[h.assetClass][0]"
-                      (click)="inspect.emit({ assetClass: h.assetClass, origin })">
+                      (click)="inspect.emit({ assetClass: h.assetClass, origin, valuationNote: h.valuationNote })">
                 Visa utveckling <span aria-hidden="true">↗</span>
               </button>
             </div>
@@ -96,7 +110,9 @@ export class Allocation {
   readonly movement = movement;
   readonly contribution = contributionSek;
   readonly weight = new Intl.NumberFormat('sv-SE', { style: 'percent', maximumFractionDigits: 1 }).format;
-  readonly grouped = computed(() => groupHoldings(this.portfolio().holdings));
+  readonly grouped = computed(() => groupHoldings(this.portfolio().holdings).map(group => ({
+    ...group, valuationNote: valuationNote(group.items, this.portfolio().asOfDate),
+  })));
   readonly assets = computed(() => this.grouped().filter(h => h.direction === 'asset'));
   readonly groups = computed(() => [
     { label: 'Tillgångsslag', rows: this.assets() },

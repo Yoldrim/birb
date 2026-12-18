@@ -39,9 +39,12 @@ function inPeriod(history: ValuationPoint[], period: Period) {
       @let change = point.value - baseline();
       <div class="balance">{{ money(point.value, hiddenAmounts()) }}</div>
       <div class="movement" [class.loss]="assetClass() === 'loan' ? change > 0 : change < 0">
-        <strong>{{ movement(point.value, baseline()) }}</strong>
-        @if (!hiddenAmounts()) { <b>{{ money(change, false, true) }}</b> }
-        <span>{{ daily() ? 'senaste dagen' : 'sedan ' + startLabel() }}</span>
+        @if (!valuationNote() || !flat() || index() !== null) {
+          <strong>{{ movement(point.value, baseline()) }}</strong>
+          @if (!hiddenAmounts()) { <b>{{ money(change, false, true) }}</b> }
+          <span>{{ range() === '1D' && index() === null ? 'senaste dagen' : 'sedan ' + startLabel() }}</span>
+        }
+        @if (valuationNote() && index() === null) { <span>{{ valuationNote() }}</span> }
       </div>
       <div #chart class="plot">
         <svg viewBox="0 0 340 136" preserveAspectRatio="none" aria-hidden="true">
@@ -97,15 +100,14 @@ export class PerformanceChart {
   readonly history = computed(() => this.archive.hasValue() ? this.archive.value().concat(this.recent()) : this.recent());
   readonly title = input.required<string>();
   readonly assetClass = input.required<AssetClass | null>();
+  readonly valuationNote = input<string>();
   readonly hiddenAmounts = model.required<boolean>();
   readonly periods = ranges;
-  // On first open, pair a month of context with the latest day's change.
-  readonly overviewPeriod = signal<Period | null>(null);
+  readonly overviewPeriod = signal<Period>('1M');
   readonly chosen = linkedSignal({ source: this.assetClass, computation: () => this.overviewPeriod() });
-  readonly waiting = computed(() => needsArchive(this.chosen() ?? '1M') && !this.archive.hasValue());
-  readonly range = computed(() => this.waiting() ? '1M' : this.chosen() ?? '1M');
+  readonly waiting = computed(() => needsArchive(this.chosen()) && !this.archive.hasValue());
+  readonly range = computed(() => this.waiting() ? '1M' : this.chosen());
   readonly index = linkedSignal({ source: () => [this.assetClass(), this.range()], computation: (): number | null => null });
-  readonly daily = computed(() => this.index() === null && (!this.chosen() || this.chosen() === '1D'));
   readonly money = money;
   readonly movement = movement;
   readonly dateLabel = dateLabel;
@@ -123,7 +125,8 @@ export class PerformanceChart {
   });
   readonly line = computed(() => 'M' + this.points().map(p => `${p.x},${p.y}`).join(' L'));
   readonly selected = computed(() => this.points().at(this.index() ?? -1)!);
-  readonly baseline = computed(() => this.points().at(this.daily() ? -2 : 0)!.value);
+  readonly baseline = computed(() => this.points()[0].value);
+  readonly flat = computed(() => this.points().every(p => p.value === this.baseline()));
   readonly startLabel = computed(() => dateLabel(this.points()[0].date, this.range() === 'Alla' || this.range() === '1Å'));
 
   choose(period: Period, chart: HTMLElement) {

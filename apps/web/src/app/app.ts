@@ -43,6 +43,7 @@ function tenantFromUrl() {
         @if (data.tenantId === customer()) {
           @let key = selected()?.assetClass ?? null;
           <app-performance-chart [recent]="data.history" [archiveUrl]="archiveUrl(data)" [(hiddenAmounts)]="hiddenAmounts"
+            [valuationNote]="selected()?.valuationNote"
             [assetClass]="key" [title]="key ? classes[key][0] : 'Nettoförmögenhet'"
             [style.--asset-color]="key ? classes[key][1] : null">
             <button #back class="back" [hidden]="!key" (click)="overview()" aria-label="Tillbaka till översikt">

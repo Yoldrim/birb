@@ -119,6 +119,7 @@ details[open] .chevron { transform: rotate(225deg); }
 .amount { margin-left: auto; flex: none; }
 small { display: block; margin-top: 3px; font-weight: 500; letter-spacing: normal; }
 .amount small { font-weight: 700; }
+.amount .freshness { font-size: 12px; font-weight: 500; }
 .up { color: #147047; }
 .down { color: #aa4332; }
 .detail { padding: 0 14px 12px; margin-bottom: 16px; background: #ecf0e7; border-radius: 14px; }
