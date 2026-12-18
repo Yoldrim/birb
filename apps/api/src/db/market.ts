@@ -1,4 +1,5 @@
-import { groupHoldings, valuePosition, type Position, type ValuationPoint } from '@du-har-fagel/domain';
+import { valuePosition, type Position, type ValuationPoint } from '@du-har-fagel/domain';
+import { compactHistory, historyPoint } from './history.js';
 
 // Public instrument IDs only. Never send portfolio data to the price provider.
 const funds = { SE0012454338: '944976', SE0000538944: '363' };
@@ -83,14 +84,8 @@ export function marketHistory(positions: Position[], days: string[]): ValuationP
     if (first <= days[0]) return p;
     return { ...p, prices: { [days[0]]: p.prices[first], ...p.prices } };
   });
-  return days.map(date => {
+  return compactHistory(days.map(date => {
     const marks = opening.map(p => valuePosition(p, { asOfDate: date, previousDate: date }, {}));
-    const byClassSek: ValuationPoint['byClassSek'] = {};
-    let netWorthSek = 0;
-    for (const group of groupHoldings(marks)) {
-      byClassSek[group.assetClass] = group.marketValueSek;
-      netWorthSek += group.direction === 'asset' ? group.marketValueSek : -group.marketValueSek;
-    }
-    return { date, netWorthSek, byClassSek };
-  });
+    return historyPoint(date, marks);
+  }));
 }

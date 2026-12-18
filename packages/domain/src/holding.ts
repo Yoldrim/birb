@@ -9,8 +9,8 @@ export interface HoldingDetailsByClass {
   insurance: { policyType: 'kapitalforsakring' | 'depaforsakring' };
   pension: { scheme: 'tjanstepension' | 'private' | 'ips' };
   bond: { isin?: string; couponPct: number; maturityDate: string };
-  equity: { ticker: string; exchange: string; shares: number; unitPrice: number; weekStartSek?: number };
-  fund: { isin?: string; units: number; nav: number; feePct: number; weekStartSek?: number };
+  equity: { ticker: string; exchange: string; shares: number; unitPrice: number; averageCost: number; weekStartSek?: number };
+  fund: { isin?: string; units: number; nav: number; feePct: number; averageCost: number; weekStartSek?: number };
   private_equity: { ownershipPct?: number; lastRoundDate?: string };
   pe_fund: {
     vintageYear: number;

@@ -73,7 +73,7 @@ export class Insights {
   readonly portfolio = input.required<Portfolio>();
   readonly hiddenAmounts = input.required<boolean>();
   readonly page = signal(0);
-  readonly labels = { gain: 'Störst värdeökning', best: 'Störst uppgång i %', loss: 'Störst nedgång i %', day: 'Största dagsrörelse', week: 'Veckans förändring' };
+  readonly labels = { gain: 'Störst värdeökning', best: 'Störst uppgång i %', loss: 'Störst värdeminskning', day: 'Största dagsrörelse', week: 'Veckans förändring' };
   readonly cards = computed(() => weeklyInsights(this.portfolio()));
   readonly pages = computed(() => ['Milstolpe', ...this.cards().map(c => this.labels[c.kind])]);
   readonly percent = new Intl.NumberFormat('sv-SE', { style: 'percent', maximumFractionDigits: 1, roundingMode: 'floor' }).format;

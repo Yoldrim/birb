@@ -14,9 +14,9 @@
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3 { margin: 0; }
-button, select, summary { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button, select { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 button { background: none; border: 0; min-height: 44px; padding: 0; }
-button:active { transform: scale(.96); }
+button:not(.summary):active { transform: scale(.96); }
 main {
   display: flex;
   flex-direction: column;
@@ -36,7 +36,7 @@ header {
   padding: calc(13px + env(safe-area-inset-top)) var(--gutter) 8px;
   border-bottom: 1px solid #ffffff1f;
 }
-.brand, .customer, .chart-heading, .movement, summary { display: flex; align-items: center; gap: 9px; }
+.brand, .customer, .chart-heading, .movement, .summary { display: flex; align-items: center; gap: 9px; }
 .brand { font: 500 24px var(--serif); letter-spacing: -.04em; padding-top: 4px; }
 .brand svg { width: 26px; stroke: var(--spring); stroke-width: 2.6; fill: none; margin-top: -6px; }
 .customer { position: relative; min-height: 44px; font-weight: 650; font-size: 14px; padding-right: 3px; }
@@ -110,11 +110,14 @@ h2 { font: 500 31px/1.1 var(--serif); letter-spacing: -.035em; }
 .bar i { border-radius: 2px; }
 .columns { margin: 28px 0 4px; }
 h3 { font-size: 14px; font-weight: 750; color: var(--pine); }
-details { border-top: 1px solid #183b3021; }
-summary { min-height: 74px; font-weight: 700; letter-spacing: -.015em; padding-block: 10px; list-style: none; }
-summary::-webkit-details-marker { display: none; }
-summary .chevron { color: var(--muted); margin-inline: 4px; flex: none; }
-details[open] .chevron { transform: rotate(225deg); }
+.summary {
+  width: 100%; min-height: 75px; padding-block: 10px; border-top: 1px solid #183b3021;
+  text-align: left; font-weight: 700; letter-spacing: -.015em;
+}
+.summary .chevron { color: var(--muted); margin-inline: 4px; flex: none; }
+.summary[aria-expanded="true"] .chevron { transform: rotate(225deg); }
+.panel { display: grid; grid-template-rows: 1fr; padding-bottom: 16px; }
+.panel[inert] { grid-template-rows: 0fr; padding-bottom: 0; }
 .dot { height: 10px; width: 10px; border-radius: 50%; flex: none; }
 .amount { margin-left: auto; flex: none; }
 small { display: block; margin-top: 3px; font-weight: 500; letter-spacing: normal; }
@@ -122,7 +125,7 @@ small { display: block; margin-top: 3px; font-weight: 500; letter-spacing: norma
 .amount .freshness { font-size: 12px; font-weight: 500; }
 .up { color: #147047; }
 .down { color: #aa4332; }
-.detail { padding: 0 14px 12px; margin-bottom: 16px; background: #ecf0e7; border-radius: 14px; }
+.detail { overflow: hidden; min-height: 0; padding-inline: 14px; background: #ecf0e7; border-radius: 14px; }
 .detail p { margin: 3px 0; color: var(--pine); gap: 8px; }
 .holding { padding: 12px 0; }
 .valuation { display: flex; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
@@ -131,25 +134,17 @@ small { display: block; margin-top: 3px; font-weight: 500; letter-spacing: norma
 .holding p b:first-child { overflow-wrap: anywhere; }
 .holding p b:last-child { white-space: nowrap; }
 footer { text-align: center; font-size: 12px; color: #c1d6cb; padding: 16px var(--gutter) calc(16px + env(safe-area-inset-bottom)); }
-.drill { border-radius: 24px; width: 100%; background: var(--pine); color: white; font-size: 14px; font-weight: 650; margin-top: 6px; }
+.drill { border-radius: 24px; width: 100%; background: var(--pine); color: white; font-size: 14px; font-weight: 650; margin: 6px 0 12px; }
 .drill span { color: var(--spring); margin-left: 4px; }
 @media (max-width: 370px) {
-  summary { font-size: 13px; gap: 6px; }
+  .summary { font-size: 13px; gap: 6px; }
   small { font-size: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .periods button { transition: background .2s, transform .2s, color .2s; }
-  summary .chevron { transition: transform 220ms ease-in-out; }
-  @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
-    details { interpolate-size: allow-keywords; }
-    details::details-content {
-      block-size: 0;
-      overflow: clip;
-      transition: block-size 220ms ease-in-out, content-visibility 220ms allow-discrete;
-    }
-    details[open]::details-content { block-size: auto; }
-  }
+  .summary .chevron { transition: transform 220ms ease-in-out; }
+  .panel { transition: grid-template-rows 220ms ease-in-out, padding-bottom 220ms ease-in-out; }
   .hero, .allocation { animation: appear .28s ease-out; }
   @keyframes appear { from { opacity: 0; transform: translateY(5px); } }
 }

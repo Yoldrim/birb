@@ -1,23 +1,9 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input, linkedSignal, model, signal } from '@angular/core';
-import { lastWeek, type AssetClass, type ValuationPoint } from '@du-har-fagel/domain';
+import { inPeriod, periods, type AssetClass, type Period, type ValuationPoint } from '@du-har-fagel/domain';
 import { dateLabel, money, movement } from './format';
 
-const ranges = ['1D', '1V', '1M', '3M', '1Å', 'Alla'] as const;
-type Period = typeof ranges[number];
 const needsArchive = (period: Period) => period === '3M' || period === '1Å' || period === 'Alla';
-
-function inPeriod(history: ValuationPoint[], period: Period) {
-  if (period === '1D') return history.slice(-2);
-  if (period === '1V') return lastWeek(history);
-  if (period === 'Alla') return history;
-  const cutoff = new Date(history.at(-1)!.date);
-  const day = cutoff.getUTCDate();
-  cutoff.setUTCMonth(cutoff.getUTCMonth() - { '1M': 1, '3M': 3, '1Å': 12 }[period]);
-  if (cutoff.getUTCDate() !== day) cutoff.setUTCDate(0);
-  const start = cutoff.toISOString().slice(0, 10);
-  return history.slice(Math.max(0, history.findLastIndex(p => p.date <= start)));
-}
 
 @Component({
   selector: 'app-performance-chart',
@@ -102,18 +88,19 @@ export class PerformanceChart {
   readonly assetClass = input.required<AssetClass | null>();
   readonly valuationNote = input<string>();
   readonly hiddenAmounts = model.required<boolean>();
-  readonly periods = ranges;
+  readonly periods = periods;
   readonly overviewPeriod = signal<Period>('1M');
   readonly chosen = linkedSignal({ source: this.assetClass, computation: () => this.overviewPeriod() });
   readonly waiting = computed(() => needsArchive(this.chosen()) && !this.archive.hasValue());
   readonly range = computed(() => this.waiting() ? '1M' : this.chosen());
+  readonly interval = computed(() => inPeriod(this.history(), this.range()));
   readonly index = linkedSignal({ source: () => [this.assetClass(), this.range()], computation: (): number | null => null });
   readonly money = money;
   readonly movement = movement;
   readonly dateLabel = dateLabel;
 
   readonly points = computed(() => {
-    const data = inPeriod(this.history(), this.range());
+    const data = this.interval();
     const key = this.assetClass();
     const values = data.map(p => key ? p.byClassSek[key]! : p.netWorthSek);
     const min = Math.min(...values);

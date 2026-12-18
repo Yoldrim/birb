@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { ASSET_CLASSES, lastWeek, type Portfolio } from '@du-har-fagel/domain';
+import { ASSET_CLASSES, inPeriod, lastWeek, periods, type Portfolio } from '@du-har-fagel/domain';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
@@ -55,6 +55,15 @@ describe.runIf(process.env.READER_DATABASE_URL)('Postgres portfolio isolation', 
       expect(history.length).toBeLessThanOrEqual(390);
       expect(history.every((p, i) => !i || p.date > history[i - 1].date)).toBe(true);
       const classes = new Set(holdings.map(h => h.assetClass));
+      const openings = new Set(periods.map(period => inPeriod(history, period)[0]));
+      expect(history.filter(p => p.byHoldingSek)).toHaveLength(openings.size);
+      for (const { byHoldingSek, byClassSek } of openings) {
+        expect(Object.keys(byHoldingSek!).sort()).toEqual(holdings.map(h => h.id).sort());
+        for (const key of classes) {
+          const items = holdings.filter(h => h.assetClass === key);
+          expect(items.reduce((sum, h) => sum + byHoldingSek![h.id], 0)).toBe(byClassSek[key]);
+        }
+      }
       for (const { netWorthSek, byClassSek } of history) {
         expect(new Set(Object.keys(byClassSek))).toEqual(classes);
         const { loan = 0, ...assets } = byClassSek;

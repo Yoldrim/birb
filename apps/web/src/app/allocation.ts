@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { contributionSek, groupHoldings, type AssetClass, type Holding, type Portfolio } from '@du-har-fagel/domain';
+import { contributionSek, groupHoldings, type AssetClass, type Holding, type Period, type Portfolio } from '@du-har-fagel/domain';
 import { dateLabel, money, movement } from './format';
 
 export interface ClassSelection { assetClass: AssetClass; origin: HTMLElement; valuationNote?: string }
@@ -43,29 +43,31 @@ function valuationNote(items: Holding[], asOfDate: string) {
       </div>
       @for (group of groups(); track group.label) {
         @if (group.rows.length) {
-          <div class="columns"><h3>{{ group.label }}</h3><span>Värde · 1 dag</span></div>
+          <div class="columns"><h3>{{ group.label }}</h3><span>Värde · {{ labels[period()] }}</span></div>
         }
         @for (h of group.rows; track h.assetClass) {
           @let debt = h.direction === 'liability';
           @let effect = contribution(h);
-          <details>
-            <summary #origin>
-              <i class="dot" [style.background]="classes[h.assetClass][1]"></i>
-              <div>{{ classes[h.assetClass][0] }}
-                <small>{{ h.items.length }} {{ debt ? 'lån' : 'innehav' }}
-                  @if (!debt && data.summary.assetsSek) { · {{ weight(h.marketValueSek / data.summary.assetsSek) }} }
+          @let open = expanded.has(h.assetClass);
+          <button #origin class="summary" [attr.aria-expanded]="open" [attr.aria-controls]="h.assetClass"
+                  (click)="toggle(h.assetClass)">
+            <i class="dot" [style.background]="classes[h.assetClass][1]"></i>
+            <span>{{ classes[h.assetClass][0] }}
+              <small>{{ h.items.length }} {{ debt ? 'lån' : 'innehav' }}
+                @if (!debt && data.summary.assetsSek) { · {{ weight(h.marketValueSek / data.summary.assetsSek) }} }
+              </small>
+            </span>
+            <span class="amount">{{ money(h.marketValueSek, hiddenAmounts()) }}
+              @if (!h.valuationNote || effect !== 0) {
+                <small [class.up]="effect > 0" [class.down]="effect < 0">
+                  {{ movement(h.marketValueSek, h.previousValueSek) }}
                 </small>
-              </div>
-              <div class="amount">{{ money(h.marketValueSek, hiddenAmounts()) }}
-                @if (!h.valuationNote || effect !== 0) {
-                  <small [class.up]="effect > 0" [class.down]="effect < 0">
-                    {{ movement(h.marketValueSek, h.previousValueSek) }}
-                  </small>
-                }
-                @if (h.valuationNote) { <small class="freshness">{{ h.valuationNote }}</small> }
-              </div>
-              <i class="chevron"></i>
-            </summary>
+              }
+              @if (h.valuationNote) { <small class="freshness">{{ h.valuationNote }}</small> }
+            </span>
+            <i class="chevron"></i>
+          </button>
+          <div class="panel" [id]="h.assetClass" [inert]="!open">
             <div class="detail">
               @for (item of h.items; track item.id) {
                 <div class="holding">
@@ -81,10 +83,21 @@ function valuationNote(items: Holding[], asOfDate: string) {
                     }
                   </p>
                   @if (info(item); as description) { <small>{{ description }}</small> }
+                  @let quote = quoteFor(item);
                   <small class="valuation">
-                    <span>{{ valuation(item) }}</span>
+                    <span>{{ item.assetClass === 'fund' ? 'Andelskurs' : source[item.valuationSource] }}
+                      @if (quote) { {{ price(quote.current, item.currency) }} }
+                    </span>
                     <time [attr.datetime]="item.valuationDate">{{ dateLabel(item.valuationDate) }}</time>
                   </small>
+                  @if (quote) {
+                    <small class="valuation">
+                      <span>GAV {{ price(quote.cost, item.currency) }}</span>
+                      <b [class.up]="quote.current > quote.cost" [class.down]="quote.current < quote.cost">
+                        {{ movement(quote.current, quote.cost) }}
+                      </b>
+                    </small>
+                  }
                   @if (item.institution) { <small>{{ item.institution }}</small> }
                 </div>
               }
@@ -94,7 +107,7 @@ function valuationNote(items: Holding[], asOfDate: string) {
                 Visa utveckling <span aria-hidden="true">↗</span>
               </button>
             </div>
-          </details>
+          </div>
         }
       }
     </section>
@@ -102,6 +115,11 @@ function valuationNote(items: Holding[], asOfDate: string) {
 })
 export class Allocation {
   readonly portfolio = input.required<Portfolio>();
+  readonly period = input.required<Period>();
+  readonly opening = input.required<Record<string, number>>();
+  readonly labels = { '1D': '1 dag', '1V': '1 vecka', '1M': '1 månad', '3M': '3 månader', '1Å': '1 år', Alla: 'Hela perioden' };
+  readonly expanded = new Set<AssetClass>();
+  readonly source = source;
   readonly hiddenAmounts = input.required<boolean>();
   readonly inspect = output<ClassSelection>();
   readonly classes = classes;
@@ -110,7 +128,8 @@ export class Allocation {
   readonly movement = movement;
   readonly contribution = contributionSek;
   readonly weight = new Intl.NumberFormat('sv-SE', { style: 'percent', maximumFractionDigits: 1 }).format;
-  readonly grouped = computed(() => groupHoldings(this.portfolio().holdings).map(group => ({
+  readonly holdings = computed(() => this.portfolio().holdings.map(h => ({ ...h, previousValueSek: this.opening()[h.id] })));
+  readonly grouped = computed(() => groupHoldings(this.holdings()).map(group => ({
     ...group, valuationNote: valuationNote(group.items, this.portfolio().asOfDate),
   })));
   readonly assets = computed(() => this.grouped().filter(h => h.direction === 'asset'));
@@ -119,12 +138,17 @@ export class Allocation {
     { label: 'Skulder', rows: this.grouped().filter(h => h.direction === 'liability') },
   ]);
 
-  valuation(h: Holding) {
-    const label = h.assetClass === 'fund' ? 'Andelskurs' : source[h.valuationSource];
-    if (this.hiddenAmounts()) return label;
-    const price = h.assetClass === 'equity' ? h.details.unitPrice : h.assetClass === 'fund' ? h.details.nav : null;
-    if (price === null) return label;
-    return `${label} ${(price / 100).toLocaleString('sv-SE', { style: 'currency', currency: h.currency })}`;
+  toggle(key: AssetClass) {
+    if (!this.expanded.delete(key)) this.expanded.add(key);
+  }
+
+  quoteFor(h: Holding) {
+    if (h.assetClass === 'equity') return { current: h.details.unitPrice, cost: h.details.averageCost };
+    if (h.assetClass === 'fund') return { current: h.details.nav, cost: h.details.averageCost };
+  }
+
+  price(value: number, currency: string) {
+    return this.hiddenAmounts() ? '' : (value / 100).toLocaleString('sv-SE', { style: 'currency', currency });
   }
 
   info(h: Holding) {

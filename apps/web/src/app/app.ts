@@ -42,7 +42,7 @@ function tenantFromUrl() {
       } @else if (report.value(); as data) {
         @if (data.tenantId === customer()) {
           @let key = selected()?.assetClass ?? null;
-          <app-performance-chart [recent]="data.history" [archiveUrl]="archiveUrl(data)" [(hiddenAmounts)]="hiddenAmounts"
+          <app-performance-chart #chart [recent]="data.history" [archiveUrl]="archiveUrl(data)" [(hiddenAmounts)]="hiddenAmounts"
             [valuationNote]="selected()?.valuationNote"
             [assetClass]="key" [title]="key ? classes[key][0] : 'Nettoförmögenhet'"
             [style.--asset-color]="key ? classes[key][1] : null">
@@ -52,6 +52,7 @@ function tenantFromUrl() {
           </app-performance-chart>
           <app-insights [portfolio]="data" [hiddenAmounts]="hiddenAmounts()" />
           <app-allocation [portfolio]="data" [hiddenAmounts]="hiddenAmounts()"
+            [period]="chart.range()" [opening]="chart.interval()[0].byHoldingSek!"
             (inspect)="inspect($event, back)" />
           <footer>Fiktiva innehav · {{ data.marketData ? 'Aktie- och fondkurser från Avanza' : 'Fiktiva kurser' }}</footer>
         }

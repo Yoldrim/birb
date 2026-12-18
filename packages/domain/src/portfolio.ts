@@ -33,6 +33,21 @@ export function lastWeek(history: ValuationPoint[]) {
   return history.slice(Math.max(0, history.findLastIndex(p => p.date <= cutoff)));
 }
 
+export const periods = ['1D', '1V', '1M', '3M', '1Å', 'Alla'] as const;
+export type Period = typeof periods[number];
+
+export function inPeriod(history: ValuationPoint[], period: Period) {
+  if (period === '1D') return history.slice(-2);
+  if (period === '1V') return lastWeek(history);
+  if (period === 'Alla') return history;
+  const cutoff = new Date(history.at(-1)!.date);
+  const day = cutoff.getUTCDate();
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - { '1M': 1, '3M': 3, '1Å': 12 }[period]);
+  if (cutoff.getUTCDate() !== day) cutoff.setUTCDate(0);
+  const start = cutoff.toISOString().slice(0, 10);
+  return history.slice(Math.max(0, history.findLastIndex(p => p.date <= start)));
+}
+
 interface Insight {
   kind: 'gain' | 'best' | 'loss' | 'day' | 'week';
   name: string;
@@ -86,6 +101,7 @@ export interface ValuationPoint {
   date: string;
   netWorthSek: number;
   byClassSek: Partial<Record<AssetClass, number>>;
+  byHoldingSek?: Record<string, number>;
 }
 
 export interface Portfolio extends ReportDates {

@@ -5,7 +5,7 @@ const dates = { previousDate: '2026-09-30', asOfDate: '2026-10-01' };
 const stock = {
   id: '1', tenantId: 'a', name: 'Starling', assetClass: 'equity',
   currency: 'USD', liquidity: 'liquid', valuationSource: 'market_eod',
-  details: { ticker: 'STAR', exchange: 'XNAS', shares: 2 },
+  details: { ticker: 'STAR', exchange: 'XNAS', shares: 2, averageCost: 80 },
   prices: { '2026-09-30': 100, '2026-10-02': 900, '2026-09-29': 50 },
 } satisfies Position;
 const fx = { USD: { '2026-09-30': 10, '2026-10-01': 11 } };

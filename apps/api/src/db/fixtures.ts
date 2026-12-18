@@ -1,4 +1,5 @@
-import { groupHoldings, weekCutoff, type Holding, type Position, type ReportDates, type ValuationPoint } from '@du-har-fagel/domain';
+import { weekCutoff, type Holding, type Position, type ReportDates } from '@du-har-fagel/domain';
+import { compactHistory, historyPoint } from './history.js';
 
 const today = '2026-12-04';
 const yesterday = '2026-12-03';
@@ -11,37 +12,28 @@ export const customers = [
 
 // Anchor generated weekday observations to the daily and weekly valuations.
 export function demoHistory(report: ReportDates & { id: string }, holdings: Holding[]) {
-  const groups = groupHoldings(holdings);
-  const points: ValuationPoint[] = [];
+  const points = [historyPoint(report.asOfDate, holdings)];
   const date = new Date(report.previousDate);
   let seed = report.id === 'anna' ? 23 : 71;
   while (points.length < 390) {
-    const byClassSek: ValuationPoint['byClassSek'] = {};
-    let netWorthSek = 0;
-    const day = points.length ? date.toISOString().slice(0, 10) : report.asOfDate;
-    for (const { assetClass, direction, marketValueSek, previousValueSek, items } of groups) {
-      let balance = points.length === 0 ? marketValueSek : previousValueSek;
+    const day = date.toISOString().slice(0, 10);
+    const marks = holdings.map(h => {
+      let balance = h.previousValueSek;
       // Keep appraisals and book balances flat, rather than simulating daily trades.
-      if (points.length >= 2 && ['equity', 'fund', 'bond', 'pension', 'insurance'].includes(assetClass)) {
+      if (day === weekStart && 'weekStartSek' in h.details) {
+        balance = h.details.weekStartSek ?? balance;
+      } else if (points.length >= 2 && ['equity', 'fund', 'bond', 'pension', 'insurance'].includes(h.assetClass)) {
         seed = seed * 16807 % 2147483647;
         const factor = 0.9994 + (seed / 2147483647 - 0.5) * 0.024;
-        balance = Math.round(points.at(-1)!.byClassSek[assetClass]! * factor);
+        balance = Math.round(points.at(-1)!.byHoldingSek[h.id] * factor);
       }
-      if (day === weekStart && (assetClass === 'equity' || assetClass === 'fund')) {
-        balance = items.reduce((sum, h) => {
-          const start = 'weekStartSek' in h.details ? h.details.weekStartSek : undefined;
-          return sum + (start ?? h.previousValueSek);
-        }, 0);
-      }
-      byClassSek[assetClass] = balance;
-      netWorthSek += direction === 'liability' ? -balance : balance;
-    }
-    points.push({ date: day, netWorthSek, byClassSek });
-    if (points.length === 1) continue;
+      return { ...h, marketValueSek: balance };
+    });
+    points.push(historyPoint(day, marks));
     date.setUTCDate(date.getUTCDate() - 1);
     while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() - 1);
   }
-  return points.reverse();
+  return compactHistory(points.reverse());
 }
 
 // Real listed instruments, fictional positions and prices (SEK in öre).
@@ -79,31 +71,31 @@ export const positions: Position[] = [
   {
     tenantId: 'anna', id: 'investor', name: 'Investor B', assetClass: 'equity',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'INVE B', exchange: 'XSTO', shares: 65_000 },
+    details: { ticker: 'INVE B', exchange: 'XSTO', shares: 65_000, averageCost: 21_850 },
     prices: { [weekStart]: 38_200, [yesterday]: 39_400, [today]: 40_020 },
   },
   {
     tenantId: 'anna', id: 'volvo', name: 'Volvo B', assetClass: 'equity',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'VOLV B', exchange: 'XSTO', shares: 60_000 },
+    details: { ticker: 'VOLV B', exchange: 'XSTO', shares: 60_000, averageCost: 33_250 },
     prices: { [weekStart]: 32_910, [yesterday]: 32_500, [today]: 32_170 },
   },
   {
     tenantId: 'anna', id: 'atlas', name: 'Atlas Copco A', assetClass: 'equity',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'ATCO A', exchange: 'XSTO', shares: 85_000 },
+    details: { ticker: 'ATCO A', exchange: 'XSTO', shares: 85_000, averageCost: 15_460 },
     prices: { [weekStart]: 19_410, [yesterday]: 20_100, [today]: 20_500 },
   },
   {
     tenantId: 'anna', id: 'emerging', name: 'Avanza Emerging Markets', assetClass: 'fund',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'nav',
-    details: { isin: 'SE0012454338', units: 135_000, feePct: 0.15 },
+    details: { isin: 'SE0012454338', units: 135_000, feePct: 0.15, averageCost: 14_620 },
     prices: { [weekStart]: 17_780, [yesterday]: 17_710, [today]: 17_600 },
   },
   {
     tenantId: 'anna', id: 'technology', name: 'Swedbank Robur Technology A', assetClass: 'fund',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'nav',
-    details: { isin: 'SE0000538944', units: 22_500, feePct: 1.25 },
+    details: { isin: 'SE0000538944', units: 22_500, feePct: 1.25, averageCost: 126_870 },
     prices: { [weekStart]: 166_500, [yesterday]: 168_200, [today]: 169_200 },
   },
   {
@@ -133,7 +125,7 @@ export const positions: Position[] = [
   {
     tenantId: 'erik', id: 'seb', name: 'SEB A', assetClass: 'equity',
     currency: 'SEK', liquidity: 'liquid', valuationSource: 'market_eod',
-    details: { ticker: 'SEB A', exchange: 'XSTO', shares: 200_000 },
+    details: { ticker: 'SEB A', exchange: 'XSTO', shares: 200_000, averageCost: 13_910 },
     prices: { [weekStart]: 22_450, [yesterday]: 22_100, [today]: 21_370 },
   },
 ];
