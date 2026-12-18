@@ -11,7 +11,7 @@ export interface ReportDates {
 type Computed = 'direction' | 'marketValue' | 'marketValueSek' | 'previousValueSek' | 'valuationDate';
 export type Position = {
   [C in AssetClass]: Omit<Holding<C>, Computed | 'details'> & {
-    details: Omit<HoldingDetailsByClass[C], 'unitPrice' | 'nav'>;
+    details: Omit<HoldingDetailsByClass[C], 'unitPrice' | 'nav' | 'weekStartSek'>;
     prices: Series;
   };
 }[AssetClass];
@@ -34,7 +34,7 @@ function multiply(minorUnits: number, factor: number) {
   return amount(Number((product + 5_000n) / 10_000n));
 }
 
-export function valuePosition(position: Position, dates: ReportDates, fx: FxRates): Holding {
+export function valuePosition(position: Position, dates: ReportDates, fx: FxRates, weekStart?: string): Holding {
   const { prices, ...base } = position;
   let quantity = 1;
   if (base.assetClass === 'equity') quantity = base.details.shares;
@@ -51,11 +51,13 @@ export function valuePosition(position: Position, dates: ReportDates, fx: FxRate
 
   const { price, ...current } = mark(dates.asOfDate);
   const values = { ...current, previousValueSek: mark(dates.previousDate).marketValueSek };
+  const weekly = weekStart && (base.assetClass === 'equity' || base.assetClass === 'fund')
+    ? { weekStartSek: mark(weekStart).marketValueSek } : {};
   switch (base.assetClass) {
     case 'equity':
-      return { ...base, ...values, direction: 'asset', details: { ...base.details, unitPrice: price } };
+      return { ...base, ...values, direction: 'asset', details: { ...base.details, ...weekly, unitPrice: price } };
     case 'fund':
-      return { ...base, ...values, direction: 'asset', details: { ...base.details, nav: price } };
+      return { ...base, ...values, direction: 'asset', details: { ...base.details, ...weekly, nav: price } };
     case 'loan':
       return { ...base, ...values, direction: 'liability' };
     default:

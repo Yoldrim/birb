@@ -1,4 +1,4 @@
-import { valuePosition } from '@du-har-fagel/domain';
+import { valuePosition, weekCutoff } from '@du-har-fagel/domain';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -12,6 +12,8 @@ try {
   const checkpoint = process.env.MARKET_CHECKPOINT;
   const prices = checkpoint && await loadPrices(checkpoint, process.env.REFRESH_MARKET === 'true');
   const { dates, positions, days } = prices ? reprice(fixtures, prices) : { dates: demoDates, positions: fixtures, days: null };
+  const cutoff = weekCutoff(dates.asOfDate);
+  const weekStart = days?.findLast(day => day <= cutoff) ?? cutoff;
   await db.transaction(async tx => {
     // Only for the disposable demo database in Compose and CI.
     await tx.execute(sql`
@@ -28,7 +30,7 @@ try {
       await tx.insert(tenants).values(report).onConflictDoUpdate({ target: tenants.id, set: report });
     }
     await tx.delete(holdings).where(inArray(holdings.tenantId, customers.map(c => c.id)));
-    await tx.insert(holdings).values(positions.map(p => valuePosition(p, dates, {})));
+    await tx.insert(holdings).values(positions.map(p => valuePosition(p, dates, {}, weekStart)));
   });
   if (prices) {
     const output = new URL('../../../web/dist/browser/data/', import.meta.url);

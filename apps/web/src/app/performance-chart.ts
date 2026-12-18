@@ -1,6 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input, linkedSignal, model, signal } from '@angular/core';
-import type { AssetClass, ValuationPoint } from '@du-har-fagel/domain';
+import { lastWeek, type AssetClass, type ValuationPoint } from '@du-har-fagel/domain';
 import { dateLabel, money, movement } from './format';
 
 const ranges = ['1D', '1V', '1M', '3M', '1Å', 'Alla'] as const;
@@ -9,14 +9,12 @@ const needsArchive = (period: Period) => period === '3M' || period === '1Å' || 
 
 function inPeriod(history: ValuationPoint[], period: Period) {
   if (period === '1D') return history.slice(-2);
+  if (period === '1V') return lastWeek(history);
   if (period === 'Alla') return history;
   const cutoff = new Date(history.at(-1)!.date);
-  if (period === '1V') cutoff.setUTCDate(cutoff.getUTCDate() - 7);
-  else {
-    const day = cutoff.getUTCDate();
-    cutoff.setUTCMonth(cutoff.getUTCMonth() - { '1M': 1, '3M': 3, '1Å': 12 }[period]);
-    if (cutoff.getUTCDate() !== day) cutoff.setUTCDate(0);
-  }
+  const day = cutoff.getUTCDate();
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - { '1M': 1, '3M': 3, '1Å': 12 }[period]);
+  if (cutoff.getUTCDate() !== day) cutoff.setUTCDate(0);
   const start = cutoff.toISOString().slice(0, 10);
   return history.slice(Math.max(0, history.findLastIndex(p => p.date <= start)));
 }

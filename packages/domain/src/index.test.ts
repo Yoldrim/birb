@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contributionSek, groupHoldings, relativeChange, summarize, valuePosition, type Position } from './index.js';
+import { contributionSek, groupHoldings, relativeChange, summarize, valuePosition, weeklyInsights, type Position } from './index.js';
 
 const dates = { previousDate: '2026-09-30', asOfDate: '2026-10-01' };
 const stock = {
@@ -9,6 +9,25 @@ const stock = {
   prices: { '2026-09-30': 100, '2026-10-02': 900, '2026-09-29': 50 },
 } satisfies Position;
 const fx = { USD: { '2026-09-30': 10, '2026-10-01': 11 } };
+
+describe('weekly insights', () => {
+  const history = ['2026-09-22', '2026-09-23', '2026-09-30', '2026-10-01'].map((date, i) =>
+    ({ date, netWorthSek: [100, 900, 920, 915][i], byClassSek: {} }));
+  const share = (name: string, start: number, end: number) => valuePosition({
+    ...stock, name, currency: 'SEK', prices: { '2026-09-23': start, '2026-10-01': end },
+  }, dates, {}, '2026-09-23');
+
+  it('distinguishes gains in kronor from percentage winners and losers', () => {
+    const holdings = [share('A', 1000, 1100), share('B', 100, 120), share('C', 200, 190)];
+    expect(weeklyInsights({ holdings, history }).map(c => c.name)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('avoids duplicate winners and uses the last close before a holiday as the baseline', () => {
+    expect(weeklyInsights({ history, holdings: [share('A', 100, 110)] })).toMatchObject([
+      { kind: 'gain', name: 'A' }, { kind: 'day', name: '2026-09-30' }, { kind: 'week', previous: 900 },
+    ]);
+  });
+});
 
 describe('EOD valuation', () => {
   it('carries the last available close forward but converts each day at its own FX rate', () => {

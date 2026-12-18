@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { ASSET_CLASSES, type Portfolio } from '@du-har-fagel/domain';
+import { ASSET_CLASSES, lastWeek, type Portfolio } from '@du-har-fagel/domain';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
@@ -65,6 +65,10 @@ describe.runIf(process.env.READER_DATABASE_URL)('Postgres portfolio isolation', 
         const items = holdings.filter(h => h.assetClass === key);
         expect(history.at(-1)?.byClassSek[key]).toBe(items.reduce((sum, h) => sum + h.marketValueSek, 0));
         expect(history.at(-2)?.byClassSek[key]).toBe(items.reduce((sum, h) => sum + h.previousValueSek, 0));
+        if (key === 'equity' || key === 'fund') {
+          const total = items.reduce((sum, h) => sum + ('weekStartSek' in h.details ? h.details.weekStartSek! : 0), 0);
+          expect(lastWeek(recent)[0].byClassSek[key]).toBe(total);
+        }
       }
       expect(history.slice(-2)).toMatchObject([
         { date: previousDate, netWorthSek: summary.netWorthSek - summary.changeSek },

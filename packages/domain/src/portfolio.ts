@@ -24,6 +24,46 @@ export function relativeChange(current: number, previous: number) {
   return previous > 0 ? (current - previous) / previous : null;
 }
 
+export function weekCutoff(day: string) {
+  return new Date(Date.parse(day) - 7 * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function lastWeek(history: ValuationPoint[]) {
+  const cutoff = weekCutoff(history.at(-1)!.date);
+  return history.slice(Math.max(0, history.findLastIndex(p => p.date <= cutoff)));
+}
+
+interface Insight {
+  kind: 'gain' | 'best' | 'loss' | 'day' | 'week';
+  name: string;
+  current: number;
+  previous: number;
+}
+
+export function weeklyInsights({ holdings, history }: Pick<Portfolio, 'holdings' | 'history'>) {
+  const movers = holdings.flatMap(h => {
+    if (h.assetClass !== 'equity' && h.assetClass !== 'fund') return [];
+    const previous = h.details.weekStartSek;
+    const current = h.marketValueSek;
+    return previous ? [{ name: h.name, previous, current, change: current - previous }] : [];
+  });
+  const gain = movers.toSorted((a, b) => b.change - a.change)[0];
+  const ranked = movers.sort((a, b) => b.change / b.previous - a.change / a.previous);
+  const best = ranked[0], loss = ranked.at(-1);
+  const cards: Insight[] = [];
+  if (gain?.change > 0) cards.push({ kind: 'gain', ...gain });
+  if (best?.change > 0 && best !== gain) cards.push({ kind: 'best', ...best });
+  if (loss && loss.change < 0) cards.push({ kind: 'loss', ...loss });
+
+  // Fill spare slots with portfolio metrics rather than repeating a winner.
+  const week = lastWeek(history);
+  const days = week.slice(1).map((p, i) => ({ name: p.date, current: p.netWorthSek, previous: week[i].netWorthSek }));
+  const largest = days.sort((a, b) => Math.abs(b.current - b.previous) - Math.abs(a.current - a.previous))[0];
+  if (largest && largest.current !== largest.previous) cards.push({ kind: 'day', ...largest });
+  cards.push({ kind: 'week', name: '', current: week.at(-1)!.netWorthSek, previous: week[0].netWorthSek });
+  return cards.slice(0, 3);
+}
+
 export function summarize(holdings: readonly Holding[], goalSek: number) {
   if (!Number.isSafeInteger(goalSek) || goalSek <= 0) throw new Error('Invalid goal');
   let assetsSek = 0;

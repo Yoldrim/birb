@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Component, isDevMode, signal } from '@angular/core';
 import type { Portfolio } from '@du-har-fagel/domain';
 import { Allocation, classes, type ClassSelection } from './allocation';
+import { Insights } from './insights';
 import { PerformanceChart } from './performance-chart';
 
 function tenantFromUrl() {
@@ -11,7 +12,7 @@ function tenantFromUrl() {
 
 @Component({
   selector: 'app-root',
-  imports: [PerformanceChart, Allocation],
+  imports: [PerformanceChart, Allocation, Insights],
   host: { '(window:hashchange)': 'onTenantChange()' },
   template: `
     <main>
@@ -48,6 +49,7 @@ function tenantFromUrl() {
               ← Översikt
             </button>
           </app-performance-chart>
+          <app-insights [portfolio]="data" [hiddenAmounts]="hiddenAmounts()" />
           <app-allocation [portfolio]="data" [hiddenAmounts]="hiddenAmounts()"
             (inspect)="inspect($event, back)" />
           <footer>Fiktiva innehav · {{ data.marketData ? 'Aktie- och fondkurser från Avanza' : 'Fiktiva kurser' }}</footer>
