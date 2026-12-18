@@ -1,0 +1,91 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 1 * * *' # 01:17 UTC, after the previous trading day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fagel
+          POSTGRES_PASSWORD: fagel
+          POSTGRES_DB: fagel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fagel -d fagel"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      READER_DATABASE_URL: postgresql://fagel_reader:demo@localhost:5432/fagel
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Build workspaces
+        run: yarn build
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Migrate and value fictional portfolios
+        env:
+          DATABASE_URL: postgresql://fagel:fagel@localhost:5432/fagel
+        run: yarn db:init
+
+      - name: Test
+        run: yarn test
+
+      - name: Export NestJS reports into the Pages bundle
+        run: yarn snapshot
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist/browser
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

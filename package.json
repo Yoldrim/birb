@@ -1,0 +1,27 @@
+{
+  "name": "du-har-fagel",
+  "private": true,
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "yarn workspace @du-har-fagel/api dev",
+    "dev:web": "yarn workspace @du-har-fagel/web dev",
+    "build": "yarn workspace @du-har-fagel/domain build && yarn workspace @du-har-fagel/api build && yarn workspace @du-har-fagel/web build",
+    "test": "yarn workspace @du-har-fagel/domain test && yarn workspace @du-har-fagel/api test",
+    "typecheck": "yarn workspace @du-har-fagel/domain typecheck && yarn workspace @du-har-fagel/api typecheck && yarn workspace @du-har-fagel/web typecheck && tsc -p tsconfig.tests.json",
+    "db:up": "docker compose up -d --wait db",
+    "db:init": "yarn workspace @du-har-fagel/api db:init",
+    "snapshot": "yarn workspace @du-har-fagel/api snapshot",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3"
+  }
+}

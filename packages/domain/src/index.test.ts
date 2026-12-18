@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { contributionSek, groupHoldings, relativeChange, summarize, valuePosition, type Position } from './index.js';
+
+const dates = { previousDate: '2026-09-30', asOfDate: '2026-10-01' };
+const stock = {
+  id: '1', tenantId: 'a', name: 'Starling', assetClass: 'equity',
+  currency: 'USD', liquidity: 'liquid', valuationSource: 'market_eod',
+  details: { ticker: 'STAR', exchange: 'XNAS', shares: 2 },
+  prices: { '2026-09-30': 100, '2026-10-02': 900, '2026-09-29': 50 },
+} satisfies Position;
+const fx = { USD: { '2026-09-30': 10, '2026-10-01': 11 } };
+
+describe('EOD valuation', () => {
+  it('carries the last available close forward but converts each day at its own FX rate', () => {
+    expect(valuePosition(stock, dates, fx)).toMatchObject({
+      valuationDate: '2026-09-30', details: { unitPrice: 100 },
+      marketValue: 200, marketValueSek: 2_200, previousValueSek: 2_000,
+    });
+  });
+
+  it('rejects missing prices or FX instead of treating them as zero', () => {
+    expect(() => valuePosition(stock, dates, {})).toThrow('No valuation');
+    const prices = { '2026-10-01': 100 };
+    expect(() => valuePosition({ ...stock, prices }, dates, fx)).toThrow('2026-09-30');
+  });
+
+  it('rejects negative amounts', () => {
+    const prices = { '2026-09-30': -100 };
+    expect(() => valuePosition({ ...stock, prices }, dates, fx)).toThrow('Invalid monetary amount');
+  });
+
+  it('rounds 50 cents at 10.03 SEK/USD up from 501.5 to 502 öre', () => {
+    const prices = { '2026-09-30': 25 };
+    const rates = { USD: { '2026-09-30': 10.03 } };
+    expect(valuePosition({ ...stock, prices }, dates, rates).marketValueSek).toBe(502);
+  });
+});
+
+describe('portfolio summary', () => {
+  const equity = valuePosition(stock, dates, fx);
+  const loan = valuePosition({
+    id: '2', tenantId: 'a', name: 'Loan', assetClass: 'loan',
+    currency: 'SEK', liquidity: 'illiquid', valuationSource: 'book',
+    details: { loanType: 'other', interestRatePct: 3 },
+    prices: { '2026-09-30': 800, '2026-10-01': 700 },
+  }, dates, {});
+
+  it('subtracts unsigned debts and counts a smaller debt as an increase in net worth', () => {
+    expect(summarize([equity, loan], 3_000)).toEqual({
+      assetsSek: 2_200, liabilitiesSek: 700, netWorthSek: 1_500,
+      changeSek: 300, goalSek: 3_000, goalProgress: 0.5,
+    });
+  });
+
+  it('bounds progress without hiding negative net worth', () => {
+    expect(summarize([loan], 100)).toMatchObject({ goalProgress: 0, netWorthSek: -700 });
+    expect(summarize([equity], 100).goalProgress).toBe(1);
+    expect(() => summarize([], 0)).toThrow('Invalid goal');
+  });
+
+  it('distinguishes debt movement from its contribution to net worth', () => {
+    expect(contributionSek(loan)).toBe(100);
+    expect(contributionSek({ ...loan, marketValueSek: 950 })).toBe(-150);
+    expect(contributionSek(loan) + contributionSek(equity)).toBe(summarize([loan, equity], 100).changeSek);
+  });
+
+  it('only reports percentage changes with a positive baseline', () => {
+    expect(relativeChange(700, 800)).toBe(-0.125);
+    expect(relativeChange(700, 0)).toBeNull();
+    expect(relativeChange(700, -800)).toBeNull();
+  });
+
+  it('uses class balances for changes, not the average of holding percentages', () => {
+    const second = { ...equity, id: '3', previousValueSek: 8_000, marketValueSek: 7_600 };
+    const [stocks, debts] = groupHoldings([loan, equity, second]);
+    expect(stocks.items).toEqual([equity, second]);
+    expect(relativeChange(stocks.marketValueSek, stocks.previousValueSek)).toBe(-0.02);
+    expect(contributionSek(debts)).toBe(100);
+  });
+
+  it('rejects a portfolio containing multiple customers', () => {
+    expect(() => summarize([equity, { ...loan, tenantId: 'b' }], 100)).toThrow('Mixed tenants');
+    expect(() => groupHoldings([equity, { ...loan, tenantId: 'b' }])).toThrow('Mixed tenants');
+  });
+});

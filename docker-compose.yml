@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: du-har-fagel-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fagel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fagel}
+      POSTGRES_DB: ${POSTGRES_DB:-fagel}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5439}:5432"
+    volumes:
+      - du-har-fagel-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fagel} -d ${POSTGRES_DB:-fagel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  du-har-fagel-pgdata:
