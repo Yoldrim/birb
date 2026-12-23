@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contributionSek, groupHoldings, relativeChange, summarize, valuePosition, weeklyInsights, type Position } from './index.js';
+import { calendarDays, contributionSek, groupHoldings, relativeChange, summarize, valuePosition, weeklyInsights, type Position } from './index.js';
 
 const dates = { previousDate: '2026-09-30', asOfDate: '2026-10-01' };
 const stock = {
@@ -9,6 +9,25 @@ const stock = {
   prices: { '2026-09-30': 100, '2026-10-02': 900, '2026-09-29': 50 },
 } satisfies Position;
 const fx = { USD: { '2026-09-30': 10, '2026-10-01': 11 } };
+
+describe('chart calendar', () => {
+  const friday = { date: '2026-03-27', netWorthSek: 100, byClassSek: { equity: 70 } };
+  const monday = { date: '2026-03-30', netWorthSek: 105, byClassSek: { equity: 75 } };
+
+  it('carries the previous valuation across the DST weekend without changing the trading history', () => {
+    const history = [friday, monday];
+    expect(calendarDays(history, '2026-03-31')).toEqual([
+      { date: friday.date, valuation: friday }, { date: '2026-03-28', valuation: friday },
+      { date: '2026-03-29', valuation: friday }, { date: monday.date, valuation: monday },
+    ]);
+    expect(history).toHaveLength(2);
+  });
+
+  it('shows the ongoing weekend before Monday closes, but never projects future or unreported weekdays', () => {
+    expect(calendarDays([friday], '2026-03-28').at(-1)?.date).toBe('2026-03-28');
+    expect(calendarDays([friday], '2026-03-30').at(-1)?.date).toBe('2026-03-29');
+  });
+});
 
 describe('weekly insights', () => {
   const history = ['2026-09-22', '2026-09-23', '2026-09-30', '2026-10-01'].map((date, i) =>

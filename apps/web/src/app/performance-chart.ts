@@ -1,9 +1,10 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input, linkedSignal, model, signal } from '@angular/core';
-import { inPeriod, periods, type AssetClass, type Period, type ValuationPoint } from '@du-har-fagel/domain';
+import { calendarDays, inPeriod, periods, type AssetClass, type Period, type ValuationPoint } from '@du-har-fagel/domain';
 import { dateLabel, money, movement } from './format';
 
 const needsArchive = (period: Period) => period === '3M' || period === '1Å' || period === 'Alla';
+const stockholm = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' });
 
 @Component({
   selector: 'app-performance-chart',
@@ -60,7 +61,7 @@ const needsArchive = (period: Period) => period === '3M' || period === '1Å' || 
         @if (index() !== null && assetClass()) {
           <time>{{ dateLabel(point.date) }}</time>
         } @else {
-          <span>Värden per {{ dateLabel(history().at(-1)!.date) }}</span>
+          <span>Värden per {{ dateLabel(point.valuationDate) }}</span>
         }
       </div>
       <div class="periods" role="group" aria-label="Tidsperiod">
@@ -100,13 +101,14 @@ export class PerformanceChart {
   readonly dateLabel = dateLabel;
 
   readonly points = computed(() => {
-    const data = this.interval();
+    const data = calendarDays(this.interval(), stockholm.format(new Date()));
     const key = this.assetClass();
-    const values = data.map(p => key ? p.byClassSek[key]! : p.netWorthSek);
+    const values = data.map(({ valuation }) => key ? valuation.byClassSek[key]! : valuation.netWorthSek);
     const min = Math.min(...values);
     const span = Math.max(...values) - min;
-    return data.map((p, i) => ({
-      date: p.date, value: values[i], x: i * 340 / (data.length - 1),
+    return data.map(({ date, valuation }, i) => ({
+      date, value: values[i], x: i * 340 / (data.length - 1),
+      valuationDate: valuation.date,
       y: span ? 120 - (values[i] - min) * 104 / span : 68,
     }));
   });

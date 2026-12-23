@@ -48,6 +48,25 @@ export function inPeriod(history: ValuationPoint[], period: Period) {
   return history.slice(Math.max(0, history.findLastIndex(p => p.date <= start)));
 }
 
+// Expand only for display: period returns still compare actual closes.
+export function calendarDays(history: readonly ValuationPoint[], today: string) {
+  const days: { date: string; valuation: ValuationPoint }[] = [];
+  for (const [i, valuation] of history.entries()) {
+    days.push({ date: valuation.date, valuation });
+    const next = history[i + 1]?.date;
+    const cursor = new Date(valuation.date);
+    while (true) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+      const date = cursor.toISOString().slice(0, 10);
+      if (next && date >= next) break;
+      // Before the next close arrives, extend through the weekend only.
+      if (!next && (date > today || ![0, 6].includes(cursor.getUTCDay()))) break;
+      days.push({ date, valuation });
+    }
+  }
+  return days;
+}
+
 interface Insight {
   kind: 'gain' | 'best' | 'loss' | 'day' | 'week';
   name: string;
